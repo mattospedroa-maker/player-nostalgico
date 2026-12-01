@@ -20,6 +20,9 @@ class PlayerAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> Function()? onPrevious;
   Future<void> Function()? onFavorite;
   Future<void> Function(Duration)? onSeek;
+
+  /// Pausa de verdade (principal + segundo player da transição) e anota onde o podcast parou.
+  Future<void> Function()? onClose;
   bool favorite = false;
 
   @override
@@ -39,9 +42,22 @@ class PlayerAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> stop() async {
-    await player?.pause();
-    await super.stop();
+    try {
+      if (onClose != null) {
+        await onClose!();
+      } else {
+        await player?.pause();
+      }
+    } finally {
+      // estado "parado": o audio_service tira a notificação e desliga o serviço de mídia
+      await super.stop();
+    }
   }
+
+  /// App arrastado para fora dos recentes: sem isto o serviço de mídia continuava vivo
+  /// e a notificação ficava lá mesmo com o app fechado.
+  @override
+  Future<void> onTaskRemoved() => stop();
 
   @override
   Future<dynamic> customAction(String name, [Map<String, dynamic>? extras]) async {

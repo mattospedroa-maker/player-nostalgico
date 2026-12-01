@@ -131,7 +131,8 @@ class PlayerService extends ChangeNotifier implements CrossfadeSettings {
       ?..player = player
       ..onNext = next
       ..onPrevious = previous
-      ..onSeek = seek;
+      ..onSeek = seek
+      ..onClose = _closeFromSystem;
     _subs.add(player.playbackEventStream.listen((_) => handler?.broadcast(), onError: (_, _) {}));
     _subs.add(player.playingStream.listen((_) => handler?.broadcast()));
     _subs.add(player.currentIndexStream.listen((i) {
@@ -392,6 +393,13 @@ class PlayerService extends ChangeNotifier implements CrossfadeSettings {
     } else {
       unawaited(player.play());
     }
+  }
+
+  /// ✕ da notificação ou app fechado nos recentes: pausa os dois players e guarda a posição do podcast.
+  Future<void> _closeFromSystem() async {
+    await player.pause();
+    crossfader.cancel();
+    _savePodcastPosition();
   }
 
   /// Seek feito pelo usuário (barra, notificação): interrompe uma transição em andamento.
